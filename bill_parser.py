@@ -32,6 +32,7 @@ class Receipt:
     terminal_id: str
     total_amount: float
     tax_total: float
+    shop_name: str
     items: List[Item]
 
 def download_pdf(url: str, filename: str = "receipt.pdf") -> str:
@@ -76,7 +77,7 @@ def parse_receipt(pdf_path: str) -> Receipt:
     # Taxes sum
     tax_match = re.search(r'Укупан износ пореза[: ]+([\d\.,]+)', text)
     tax_total = float(tax_match.group(1).replace('.', '').replace(",",".")) if tax_match else None
-
+    # Items
     items = []
     items_block = re.search(r'Артикли([\s\S]+?)Укупан износ', text)
     if items_block:
@@ -93,7 +94,11 @@ def parse_receipt(pdf_path: str) -> Receipt:
             items.append(Item(name, unit_price, quantity, total_price))
             if abs(unit_price * quantity - total_price) > 1:
                 print(f"Unit price * quantity != total price: {unit_price} * {quantity} ({unit_price * quantity}) != {total_price}")
-            
+    shop = re.search(r'============ ФИСКАЛНИ РАЧУН ============([\s\S]+?)Касир:', text)
+    if shop:
+        shop_name = " ".join(shop.group(1).split("\n")[2:4])
+    else:
+        shop_name = ""
 
     return Receipt(
         date=date,
@@ -101,9 +106,11 @@ def parse_receipt(pdf_path: str) -> Receipt:
         terminal_id=terminal_id,
         total_amount=total_amount,
         tax_total=tax_total,
+        shop_name=shop_name,
         items=items
     )
 def print_receipt(receipt: Receipt):
+    print(f"Shop: {receipt.shop_name}")
     print(f"Date: {receipt.date}")
     print(f"Time: {receipt.time}")
     print(f"Terminal ID: {receipt.terminal_id}")
